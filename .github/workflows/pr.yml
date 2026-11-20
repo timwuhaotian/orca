@@ -1443,6 +1443,16 @@ jobs:
           restore-keys: |
             electron-builder-win-
 
+      - name: 'TEMP: measure electron-builder cache'
+        shell: pwsh
+        run: |
+          foreach ($root in "$env:LOCALAPPDATA\electron\Cache", "$env:LOCALAPPDATA\electron-builder\Cache") {
+            if (-not (Test-Path $root)) { continue }
+            Get-ChildItem $root -Recurse -File | Sort-Object Length -Descending | Select-Object -First 40 |
+              ForEach-Object { '{0,8:N1} MB  {1}  {2}' -f ($_.Length / 1MB), $_.LastWriteTime.ToString('yyyy-MM-dd'), $_.FullName.Substring($root.Length) }
+            '{0}: {1:N1} MB total' -f $root, ((Get-ChildItem $root -Recurse -File | Measure-Object Length -Sum).Sum / 1MB)
+          }
+
       # Do not save Node cache post-job: later Electron rebuild mutates the same paths to another ABI.
       - uses: ./.github/actions/install-node-dependencies
         id: deps
