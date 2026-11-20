@@ -176,29 +176,37 @@ async function runUpdate(
     return { ok: false, output: error instanceof Error ? error.message : String(error), command }
   }
   // Reads begun before this may predate the update, so none of them answers for it now.
-  versions.set(cli.program, { stamp: '', version: null, at: 0, read: ++reads })
+  const fence = { stamp: '', version: null, at: 0, read: ++reads }
+  versions.set(cli.program, fence)
   checks.delete(agent)
-  // New chats and the model list read the replaced binary.
-  agentModelCatalogStore.expireLaunchScopes((catalogAgent) => catalogAgent === agent)
-  const output = [result.stdout, result.stderr]
-    .map((text) => text.trim())
-    .filter(Boolean)
-    .join('\n')
-  if (result.code !== 0 || result.timedOut) {
-    return { ok: false, output, command }
+  try {
+    // New chats and the model list read the replaced binary.
+    agentModelCatalogStore.expireLaunchScopes((catalogAgent) => catalogAgent === agent)
+    const output = [result.stdout, result.stderr]
+      .map((text) => text.trim())
+      .filter(Boolean)
+      .join('\n')
+    if (result.code !== 0 || result.timedOut) {
+      return { ok: false, output, command }
+    }
+    // The update may move the binary or leave its launcher untouched, so a new chat's CLI is read anew.
+    const after = await installedVersion(
+      agent,
+      (await findOwnAgentCli(agent, settings).catch(() => null)) ?? cli,
+      true
+    )
+    const latest = after ? await latestRelease(agent, after) : null
+    // A package manager behind the release (e.g. Homebrew) exits cleanly on the old version.
+    if (after && latest && compareAppVersions(after, latest) < 0) {
+      return { ok: false, output, command }
+    }
+    return { ok: true }
+  } finally {
+    // A failed update or a moved install leaves the fence unreplaced; it isn't kept.
+    if (versions.get(cli.program) === fence) {
+      versions.delete(cli.program)
+    }
   }
-  // The update may move the binary or leave its launcher untouched, so a new chat's CLI is read anew.
-  const after = await installedVersion(
-    agent,
-    (await findOwnAgentCli(agent, settings).catch(() => null)) ?? cli,
-    true
-  )
-  const latest = after ? await latestRelease(agent, after) : null
-  // A package manager behind the release (e.g. Homebrew) exits cleanly on the old version.
-  if (after && latest && compareAppVersions(after, latest) < 0) {
-    return { ok: false, output, command }
-  }
-  return { ok: true }
 }
 
 /** Joins an update of `agent` already running on this host. */
