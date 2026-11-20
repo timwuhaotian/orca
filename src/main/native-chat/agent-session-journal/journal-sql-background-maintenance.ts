@@ -147,7 +147,12 @@ export class JournalSqlBackgroundMaintenance {
           }
         }
         await this.pages({ kind: 'page-reclaim' }, this.reclaim)
-        await this.pages({ kind: 'stored-output-compaction' }, STORED_OUTPUT_PAGES_PER_TICK)
+        // Rewriting saved outputs is the heaviest page; it waits while any chat is live.
+        await this.pages(
+          { kind: 'stored-output-compaction' },
+          STORED_OUTPUT_PAGES_PER_TICK,
+          () => this.activity.active
+        )
       } catch (error) {
         this.report(error)
       }
@@ -223,9 +228,10 @@ export class JournalSqlBackgroundMaintenance {
 
   private async pages(
     operation: Extract<JournalSqlMaintenance, { kind: JournalPagedMaintenanceKind }>,
-    limit = Infinity
+    limit = Infinity,
+    paused: () => boolean = () => false
   ): Promise<void> {
-    for (let unit = 0; unit < limit && !this.stopped.signal.aborted; unit++) {
+    for (let unit = 0; unit < limit && !this.stopped.signal.aborted && !paused(); unit++) {
       if (operation.kind !== 'page-reclaim' && this.reclaim > 0) {
         await this.pages({ kind: 'page-reclaim' }, 1)
       }

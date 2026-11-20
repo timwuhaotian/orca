@@ -14,9 +14,9 @@ export const JOURNAL_STORED_OUTPUT_CURSOR = 'journal.stored-output.cursor'
 
 // Each page is one writer transaction: bounded rows scanned, rows rewritten, bytes and time.
 const SCAN_ROWS = 512
-const PAGE_ROWS = 32
-const PAGE_BYTES = 512 * 1024
-const PAGE_MS = 5
+const PAGE_ROWS = 8
+const PAGE_BYTES = 128 * 1024
+const PAGE_MS = 2
 const MIN_ROW_BYTES = 512
 const WIRE_BYTES = JOURNAL_DOMAIN_ITEM_COLUMNS.indexOf('wire_bytes')
 

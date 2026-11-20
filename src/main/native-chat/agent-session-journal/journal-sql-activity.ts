@@ -44,7 +44,8 @@ export class JournalSqlActivity {
     })
   }
 
-  private get active(): boolean {
+  /** A live turn or foreground work is running. */
+  get active(): boolean {
     return this.foreground > 0 || this.sessions.size > 0
   }
 
